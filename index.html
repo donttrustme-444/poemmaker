@@ -1,503 +1,230 @@
-```html
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>文庫本 詩集メーカー</title>
-    <!-- Tailwind CSSの読み込み -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: しっぽり明朝 (Shippori Mincho) と UI用のInter/Noto Sans JP -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+JP:wght@400;500&family=Shippori+Mincho:wght@400;500&display=swap" rel="stylesheet">
-    
-    <style>
-        /* 全体のフォント設定 */
-        body {
-            font-family: 'Inter', 'Noto Sans JP', sans-serif;
-            background-color: #EAE7E1;
-            color: #2C2A28;
-            -webkit-tap-highlight-color: transparent;
-        }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>文庫詩原稿</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
-        /* 文庫本プレビュー用のスタイル */
-        .bunko-font {
-            font-family: 'Shippori Mincho', serif;
-            font-feature-settings: "vpal" 1;
-        }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #E8E4DC;
+      color: #2C2A29;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 16px;
+    }
 
-        /* 縦書きレイアウト */
-        .vertical-text {
-            writing-mode: vertical-rl;
-            -webkit-writing-mode: vertical-rl;
-            text-orientation: upright;
-            -webkit-text-orientation: upright;
-        }
+    /* 正方形の原稿プレビュー枠 */
+    .canvas-wrapper {
+      width: 100%;
+      max-width: 420px;
+      aspect-ratio: 1 / 1;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+      margin-bottom: 18px;
+      background-color: #F5F2EB;
+    }
 
-        /* わずかな紙の質感（ノイズグラデーション） */
-        .paper-texture {
-            background-color: #F5F2EB;
-            background-image: 
-                radial-gradient(rgba(160, 150, 135, 0.06) 1px, transparent 0),
-                radial-gradient(rgba(140, 130, 115, 0.04) 1px, transparent 0);
-            background-size: 24px 24px;
-            background-position: 0 0, 12px 12px;
-        }
+    #paper {
+      width: 100%;
+      height: 100%;
+      background-color: #F5F2EB;
+      color: #2B2927;
+      font-family: 'Shippori Mincho', serif;
+      position: relative;
+      overflow: hidden;
+      /* 上（天）と右の余白をパーセンテージで完全固定し、全ページの文頭位置を統一 */
+      padding-top: 22%;
+      padding-right: 19%;
+      padding-left: 15%;
+      padding-bottom: 15%;
+    }
 
-        /* テキストエリアのスクロールバーをすっきりさせる */
-        textarea::-webkit-scrollbar {
-            width: 6px;
-        }
-        textarea::-webkit-scrollbar-track {
-            background: transparent;
-        }
-        textarea::-webkit-scrollbar-thumb {
-            background-color: rgba(0, 0, 0, 0.15);
-            border-radius: 9999px;
-        }
-    </style>
+    #poem-display {
+      writing-mode: vertical-rl;
+      -webkit-writing-mode: vertical-rl;
+      text-orientation: upright;
+      font-size: clamp(13px, 3.6vw, 15.5px);
+      line-height: 2.15;
+      letter-spacing: 0.14em;
+      white-space: pre-wrap;
+      word-break: break-all;
+      height: 100%;
+      width: 100%;
+      text-align: start;
+    }
+
+    #page-number-display {
+      position: absolute;
+      bottom: 6.5%;
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-family: 'Shippori Mincho', serif;
+      font-size: clamp(10px, 2.6vw, 11.5px);
+      letter-spacing: 0.15em;
+      color: #5C5854;
+    }
+
+    /* 入力・操作エリア */
+    .controls {
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    textarea {
+      width: 100%;
+      height: 145px;
+      padding: 12px;
+      border: 1px solid #D1CCC2;
+      border-radius: 8px;
+      background-color: #FAF8F5;
+      font-family: 'Shippori Mincho', serif;
+      font-size: 16px;
+      line-height: 1.6;
+      color: #2C2A29;
+      resize: vertical;
+    }
+
+    textarea:focus, input:focus {
+      outline: none;
+      border-color: #8C8275;
+    }
+
+    .bottom-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    input[type="text"] {
+      width: 110px;
+      padding: 12px;
+      border: 1px solid #D1CCC2;
+      border-radius: 8px;
+      background-color: #FAF8F5;
+      font-family: 'Shippori Mincho', serif;
+      font-size: 15px;
+      text-align: center;
+      color: #2C2A29;
+    }
+
+    button {
+      flex: 1;
+      padding: 13px 16px;
+      background-color: #3D3833;
+      color: #F5F2EB;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.2s;
+    }
+
+    button:active {
+      background-color: #262320;
+    }
+
+    button:disabled {
+      background-color: #9E978E;
+      cursor: not-allowed;
+    }
+  </style>
 </head>
-<body class="min-h-screen flex flex-col items-center justify-between pb-8">
+<body>
 
-    <!-- ヘッダー（シンプルにタイトルとステータスのみ） -->
-    <header class="w-full max-w-md px-4 pt-4 pb-2 flex items-center justify-between">
-        <div class="flex items-center gap-2">
-            <span class="inline-block w-2 h-5 bg-[#4A453E] rounded-sm"></span>
-            <h1 class="text-base font-medium tracking-wider text-[#3A3631]">文庫本 詩集メーカー</h1>
-        </div>
-        <span id="save-status" class="text-xs text-[#7D776E] transition-opacity duration-300">自動保存済み</span>
-    </header>
-
-    <!-- メインコンテンツ -->
-    <main class="w-full max-w-md px-4 flex-1 flex flex-col gap-5">
-        
-        <!-- 1. 正方形ページプレビューエリア -->
-        <section aria-label="プレビュー" class="w-full flex flex-col items-center">
-            <!-- 1:1の正方形コンテナ -->
-            <div id="preview-wrapper" class="relative w-full aspect-square max-w-[380px] rounded-sm shadow-[0_8px_28px_rgba(40,35,28,0.12)] border border-[#E5E0D5] overflow-hidden paper-texture select-none">
-                
-                <!-- 縦書き本文の配置エリア（上下左右に文庫本らしい余白を確保） -->
-                <div id="preview-content-box" class="w-full h-full flex items-center justify-center p-[13%]">
-                    <div id="preview-text" class="bunko-font vertical-text text-[#22201E] text-left whitespace-pre-wrap break-all overflow-hidden" style="max-height: 100%; max-width: 100%;"></div>
-                </div>
-
-                <!-- ページ番号（下部中央に小さく配置） -->
-                <div id="preview-page-num" class="bunko-font absolute bottom-[4.5%] left-0 right-0 text-center text-[#5A554E] tracking-[0.2em] pointer-events-none">
-                    1
-                </div>
-            </div>
-            <p class="mt-2 text-[11px] text-[#7D776E] tracking-wide">
-                ※ 1行約20文字・10行前後で美しく収まります
-            </p>
-        </section>
-
-        <!-- 2. 入力・操作エリア -->
-        <section aria-label="原稿入力" class="w-full bg-[#FAF8F5] rounded-2xl p-4 shadow-sm border border-[#E2DDD3] flex flex-col gap-4">
-            
-            <!-- 本文入力欄 -->
-            <div class="flex flex-col gap-1.5">
-                <div class="flex items-center justify-between">
-                    <label for="poem-input" class="text-xs font-medium text-[#5A554E] tracking-wider">詩の本文</label>
-                    <button id="clear-btn" type="button" class="text-xs text-[#8C7B6B] hover:text-[#4A4036] active:scale-95 transition px-2 py-1 rounded-md hover:bg-[#EFECE6]">
-                        すべて消す
-                    </button>
-                </div>
-                <textarea 
-                    id="poem-input" 
-                    rows="6" 
-                    placeholder="ここに詩を書き込んでください&#10;改行や空行もそのまま反映されます"
-                    class="w-full rounded-xl bg-white border border-[#DCD6CA] p-3.5 text-[15px] leading-relaxed text-[#22201E] placeholder-[#B0A99E] focus:outline-none focus:border-[#7D7365] focus:ring-1 focus:ring-[#7D7365] transition resize-none bunko-font"
-                ></textarea>
-            </div>
-
-            <!-- ページ番号入力 & 保存ボタン行 -->
-            <div class="flex items-end gap-3">
-                <!-- ページ数入力（空欄なら非表示） -->
-                <div class="w-28 flex flex-col gap-1.5">
-                    <label for="page-input" class="text-xs font-medium text-[#5A554E] tracking-wider">ページ数</label>
-                    <input 
-                        id="page-input" 
-                        type="text" 
-                        maxlength="8"
-                        placeholder="例: 1"
-                        class="w-full rounded-xl bg-white border border-[#DCD6CA] px-3 py-2.5 text-center text-sm text-[#22201E] placeholder-[#B0A99E] focus:outline-none focus:border-[#7D7365] focus:ring-1 focus:ring-[#7D7365] transition bunko-font"
-                    >
-                </div>
-
-                <!-- 画像として保存ボタン -->
-                <button 
-                    id="save-btn" 
-                    type="button" 
-                    class="flex-1 bg-[#38342E] hover:bg-[#26231F] active:scale-[0.98] text-[#FAF8F5] font-medium text-sm py-3 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
-                >
-                    <!-- ダウンロードアイコン（SVG） -->
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                    </svg>
-                    <span>画像として保存</span>
-                </button>
-            </div>
-        </section>
-
-    </main>
-
-    <!-- カスタム通知トースト（alertの代わり） -->
-    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-[#2C2A28]/95 text-white text-xs px-4 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50 whitespace-nowrap">
-        画像を保存しました
+  <div class="canvas-wrapper">
+    <div id="paper">
+      <div id="poem-display"></div>
+      <div id="page-number-display"></div>
     </div>
+  </div>
 
-    <!-- クリア確認用ミニモーダル（confirmの代わり） -->
-    <div id="confirm-modal" class="fixed inset-0 bg-black/40 backdrop-blur-[1px] flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-200 z-50">
-        <div class="bg-[#FAF8F5] rounded-2xl p-5 max-w-xs w-full shadow-xl border border-[#E2DDD3] flex flex-col gap-4">
-            <p class="text-sm text-[#2C2A28] leading-relaxed text-center">
-                入力中の詩をすべて消去して、<br>新しいページを始めますか？
-            </p>
-            <div class="flex gap-2.5">
-                <button id="cancel-clear-btn" type="button" class="flex-1 py-2.5 rounded-xl border border-[#DCD6CA] text-xs font-medium text-[#5A554E] bg-white active:scale-95 transition">
-                    キャンセル
-                </button>
-                <button id="confirm-clear-btn" type="button" class="flex-1 py-2.5 rounded-xl bg-[#8C4A4A] text-xs font-medium text-white active:scale-95 transition">
-                    消去する
-                </button>
-            </div>
-        </div>
+  <div class="controls">
+    <textarea id="poem-input" placeholder="ここに詩を入力してください..."></textarea>
+    <div class="bottom-row">
+      <input type="text" id="page-input" placeholder="ページ数 (例: 1)" />
+      <button id="save-btn">画像として保存</button>
     </div>
+  </div>
 
-    <!-- 画像書き出し用の非表示Canvas（Instagram向け 1080x1080px） -->
-    <canvas id="export-canvas" width="1080" height="1080" class="hidden"></canvas>
+  <script>
+    const poemInput = document.getElementById('poem-input');
+    const pageInput = document.getElementById('page-input');
+    const poemDisplay = document.getElementById('poem-display');
+    const pageNumberDisplay = document.getElementById('page-number-display');
+    const saveBtn = document.getElementById('save-btn');
+    const paper = document.getElementById('paper');
 
-    <script>
-        /**
-         * 文庫本 詩集メーカー
-         * 1. リアルタイム縦書きプレビューの制御
-         * 2. プレビュー枠サイズに応じたフォントサイズの自動スケーリング（1080px基準との完全一致）
-         * 3. HTML5 Canvasによる高画質(1080x1080)縦書き画像生成とダウンロード
-         * 4. localStorageへの自動保存
-         */
+    // 保存データの復元
+    const savedPoem = localStorage.getItem('bunko_poem_text');
+    const savedPage = localStorage.getItem('bunko_poem_page');
 
-        // デフォルトのサンプル詩（初回起動時用）
-        const DEFAULT_POEM = `夢に重さがあったなら
-どれくらいまで持てるだろう
-きっと子どもより大人のほうが
-たくさん抱えていられるな
+    if (savedPoem !== null) {
+      poemInput.value = savedPoem;
+    } else {
+      poemInput.value = "朝には一面ぼくの恋だらけ\nさあ早くおきて\n外へ出て　見て　さわって\n\n君の指先や静かでまじめなほっぺたを\nこの恋のせいで赤くしたい";
+    }
 
-夢に形があったなら
-大きすぎるのはやめておこう`;
+    if (savedPage !== null) {
+      pageInput.value = savedPage;
+    } else {
+      pageInput.value = "1";
+    }
 
-        const DEFAULT_PAGE = '1';
+    function updatePreview() {
+      poemDisplay.textContent = poemInput.value;
+      pageNumberDisplay.textContent = pageInput.value.trim();
+      localStorage.setItem('bunko_poem_text', poemInput.value);
+      localStorage.setItem('bunko_poem_page', pageInput.value);
+    }
 
-        // DOM要素の取得
-        const poemInput = document.getElementById('poem-input');
-        const pageInput = document.getElementById('page-input');
-        const previewWrapper = document.getElementById('preview-wrapper');
-        const previewText = document.getElementById('preview-text');
-        const previewPageNum = document.getElementById('preview-page-num');
-        const saveBtn = document.getElementById('save-btn');
-        const clearBtn = document.getElementById('clear-btn');
-        const saveStatus = document.getElementById('save-status');
-        const toast = document.getElementById('toast');
-        const confirmModal = document.getElementById('confirm-modal');
-        const cancelClearBtn = document.getElementById('cancel-clear-btn');
-        const confirmClearBtn = document.getElementById('confirm-clear-btn');
-        const exportCanvas = document.getElementById('export-canvas');
+    poemInput.addEventListener('input', updatePreview);
+    pageInput.addEventListener('input', updatePreview);
+    updatePreview();
 
-        // 定数設定（1080pxキャンバスを基準とした設計値）
-        // 1行約20文字・最大10行が最も美しく見える黄金比
-        const EXPORT_SIZE = 1080;
-        const BASE_FONT_SIZE = 35;      // 1080px時の文字サイズ (約35px -> 20文字で700px前後)
-        const BASE_LINE_HEIGHT = 2.15;  // 行間 (35 * 2.15 = 約75px -> 10行で750px前後)
-        const BASE_LETTER_SPACING = 0.08; // 字間 (em)
-        const BASE_PAGE_FONT_SIZE = 22; // ページ番号の文字サイズ
+    // 高画質PNGとして保存（1080x1080px相当）
+    saveBtn.addEventListener('click', async () => {
+      saveBtn.disabled = true;
+      saveBtn.textContent = '作成中...';
 
-        let saveTimeout = null;
-
-        /**
-         * トーストメッセージを表示する関数
-         */
-        function showToast(message) {
-            toast.textContent = message;
-            toast.classList.remove('opacity-0');
-            setTimeout(() => {
-                toast.classList.add('opacity-0');
-            }, 2600);
-        }
-
-        /**
-         * プレビュー枠の現在の横幅に合わせて、文字サイズと行間をスケーリングする
-         * これによりスマホ画面上のプレビューと、保存される1080px画像のレイアウトが一致する
-         */
-        function updatePreviewScale() {
-            const currentWidth = previewWrapper.clientWidth;
-            if (!currentWidth) return;
-
-            const scale = currentWidth / EXPORT_SIZE;
-            const scaledFontSize = BASE_FONT_SIZE * scale;
-            const scaledPageSize = BASE_PAGE_FONT_SIZE * scale;
-
-            previewText.style.fontSize = `${scaledFontSize}px`;
-            previewText.style.lineHeight = `${BASE_LINE_HEIGHT}`;
-            previewText.style.letterSpacing = `${BASE_LETTER_SPACING}em`;
-
-            previewPageNum.style.fontSize = `${scaledPageSize}px`;
-        }
-
-        /**
-         * 入力内容をプレビューに反映し、localStorageに自動保存する
-         */
-        function updateContent() {
-            const text = poemInput.value;
-            const page = pageInput.value.trim();
-
-            // プレビュー本文更新（空のときは高さ維持のためスペースを入れる）
-            previewText.textContent = text || ' ';
-
-            // ページ番号更新（空欄なら非表示）
-            if (page) {
-                previewPageNum.textContent = page;
-                previewPageNum.classList.remove('hidden');
-            } else {
-                previewPageNum.classList.add('hidden');
-            }
-
-            // 自動保存ステータス表示と保存処理
-            saveStatus.textContent = '保存中...';
-            clearTimeout(saveTimeout);
-            saveTimeout = setTimeout(() => {
-                try {
-                    localStorage.setItem('bunko_poem_draft', text);
-                    localStorage.setItem('bunko_poem_page', pageInput.value);
-                    saveStatus.textContent = '自動保存済み';
-                } catch (e) {
-                    console.warn('ローカルストレージへの保存に失敗しました:', e);
-                }
-            }, 400);
-        }
-
-        /**
-         * 日本語縦書きの約物（句読点・長音・括弧など）の描画位置・回転を判定するヘルパー
-         * HTML5 Canvasで美しい縦書きを実現するために不可欠な処理
-         */
-        function getVerticalCharAdjustment(char) {
-            // 句読点（右上へずらす）
-            if (char === '、' || char === '。' || char === '，' || char === '．') {
-                return { rotate: 0, offsetX: 0.52, offsetY: -0.48 };
-            }
-            // 小書き文字（やや右上へ）
-            if ('ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ'.includes(char)) {
-                return { rotate: 0, offsetX: 0.1, offsetY: -0.08 };
-            }
-            // 90度回転させる記号（長音符、三点リーダー、ダッシュ、括弧類、波ダッシュなど）
-            const rotateChars = 'ー－―…‥（）()「」『』【】〔〕〈〉《》［］{}〜～＝=：:；;・';
-            if (rotateChars.includes(char)) {
-                // 括弧類や長音は90度時計回りに回転させることで縦書き用になる
-                return { rotate: Math.PI / 2, offsetX: 0, offsetY: 0 };
-            }
-            // 半角英数字はそのまま正立させるか、1文字ずつ縦に積む
-            return { rotate: 0, offsetX: 0, offsetY: 0 };
-        }
-
-        /**
-         * 1080x1080pxのHTML5 Canvasに文庫本ページを描画し、PNGとしてダウンロードさせる
-         */
-        async function exportAsImage() {
-            try {
-                // ボタンを一時的に無効化
-                saveBtn.disabled = true;
-                const originalBtnHtml = saveBtn.innerHTML;
-                saveBtn.innerHTML = '<span>画像を生成中...</span>';
-
-                // Webフォント（しっぽり明朝）の読み込み完了を確実に待つ
-                await document.fonts.ready;
-
-                const ctx = exportCanvas.getContext('2d');
-                const size = EXPORT_SIZE;
-
-                // 1. 背景色（温かみのある文庫本の紙色）の塗りつぶし
-                ctx.fillStyle = '#F5F2EB';
-                ctx.fillRect(0, 0, size, size);
-
-                // 2. ごく微細な紙の質感をCanvas上にも再現
-                ctx.fillStyle = 'rgba(150, 140, 125, 0.035)';
-                for (let x = 0; x < size; x += 24) {
-                    for (let y = 0; y < size; y += 24) {
-                        ctx.beginPath();
-                        ctx.arc(x, y, 1, 0, Math.PI * 2);
-                        ctx.fill();
-                    }
-                }
-
-                // 3. 縦書き本文の描画準備
-                const rawText = poemInput.value;
-                // 改行コードで分割（1要素 = 1行）
-                const lines = rawText.split(/\r?\n/);
-
-                const fontSize = BASE_FONT_SIZE;
-                const charAdvance = fontSize * (1 + BASE_LETTER_SPACING); // 1文字あたりの縦送り幅
-                const lineAdvance = fontSize * BASE_LINE_HEIGHT;          // 1行あたりの横送り幅
-
-                // 最大許容エリア（上下左右13%の余白を除いた中央エリア）
-                const margin = size * 0.13;
-                const maxContentHeight = size - margin * 2;
-                const maxCharsPerLine = Math.floor(maxContentHeight / charAdvance);
-
-                // 自動折り返し処理（1行が長すぎる場合、約20文字で次の行へ送る）
-                const wrappedLines = [];
-                lines.forEach(line => {
-                    if (line.length === 0) {
-                        wrappedLines.push(''); // 空行はそのまま保持
-                    } else {
-                        for (let i = 0; i < line.length; i += maxCharsPerLine) {
-                            wrappedLines.push(line.slice(i, i + maxCharsPerLine));
-                        }
-                    }
-                });
-
-                // ブロック全体の幅と、最も長い行の高さを計算して中央配置する
-                const totalLines = wrappedLines.length;
-                const totalBlockWidth = (totalLines - 1) * lineAdvance + fontSize;
-
-                let longestLineChars = 0;
-                wrappedLines.forEach(l => {
-                    if (l.length > longestLineChars) longestLineChars = l.length;
-                });
-                const totalBlockHeight = longestLineChars * charAdvance;
-
-                // 描画開始基準点（右上の1行目・1文字目の中心座標）
-                const startX = (size + totalBlockWidth) / 2 - fontSize / 2;
-                const startY = Math.max(margin + fontSize / 2, (size - totalBlockHeight) / 2 + fontSize / 2);
-
-                ctx.font = `400 ${fontSize}px "Shippori Mincho", serif`;
-                ctx.fillStyle = '#22201E';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-
-                // 1行ずつ右から左へ描画
-                wrappedLines.forEach((line, lineIndex) => {
-                    const x = startX - lineIndex * lineAdvance;
-                    const chars = Array.from(line); // サロゲートペア（絵文字や特殊漢字）対応
-
-                    chars.forEach((char, charIndex) => {
-                        if (char === ' ' || char === '　') return; // 空白はスキップ
-
-                        const y = startY + charIndex * charAdvance;
-                        const adj = getVerticalCharAdjustment(char);
-
-                        ctx.save();
-                        ctx.translate(
-                            x + adj.offsetX * fontSize,
-                            y + adj.offsetY * fontSize
-                        );
-                        if (adj.rotate !== 0) {
-                            ctx.rotate(adj.rotate);
-                        }
-                        ctx.fillText(char, 0, 0);
-                        ctx.restore();
-                    });
-                });
-
-                // 4. ページ番号の描画（入力がある場合のみ下部中央に描画）
-                const pageStr = pageInput.value.trim();
-                if (pageStr) {
-                    ctx.save();
-                    ctx.font = `400 ${BASE_PAGE_FONT_SIZE}px "Shippori Mincho", serif`;
-                    ctx.fillStyle = '#5A554E';
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'bottom';
-                    // 文字間隔を少し広げて上品に
-                    if ('letterSpacing' in ctx) {
-                        ctx.letterSpacing = '4px';
-                    }
-                    ctx.fillText(pageStr, size / 2, size - size * 0.045);
-                    ctx.restore();
-                }
-
-                // 5. PNG画像としてダウンロード実行（Android Chromeのギャラリーに直接保存される）
-                exportCanvas.toBlob((blob) => {
-                    if (!blob) {
-                        throw new Error('画像データの生成に失敗しました');
-                    }
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    // ファイル名に日時とページ番号を付与
-                    const now = new Date();
-                    const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
-                    const pageSuffix = pageStr ? `_p${pageStr}` : '';
-                    a.href = url;
-                    a.download = `bunko_poem_${dateStr}${pageSuffix}.png`;
-                    document.body.appendChild(a);
-                    a.click();
-                    document.body.removeChild(a);
-                    setTimeout(() => URL.revokeObjectURL(url), 1000);
-
-                    showToast('ギャラリーに画像を保存しました');
-                    saveBtn.disabled = false;
-                    saveBtn.innerHTML = originalBtnHtml;
-                }, 'image/png', 1.0);
-
-            } catch (error) {
-                console.error(error);
-                showToast('保存中にエラーが発生しました');
-                saveBtn.disabled = false;
-            }
-        }
-
-        // --- イベントリスナーの登録 ---
-
-        // 入力イベント
-        poemInput.addEventListener('input', updateContent);
-        pageInput.addEventListener('input', updateContent);
-
-        // 保存ボタン
-        saveBtn.addEventListener('click', exportAsImage);
-
-        // クリア確認モーダル制御
-        clearBtn.addEventListener('click', () => {
-            confirmModal.classList.remove('opacity-0', 'pointer-events-none');
+      try {
+        await document.fonts.ready;
+        const scale = 1080 / paper.offsetWidth;
+        const canvas = await html2canvas(paper, {
+          scale: scale,
+          backgroundColor: '#F5F2EB',
+          useCORS: true,
+          logging: false
         });
 
-        cancelClearBtn.addEventListener('click', () => {
-            confirmModal.classList.add('opacity-0', 'pointer-events-none');
-        });
-
-        confirmClearBtn.addEventListener('click', () => {
-            poemInput.value = '';
-            updateContent();
-            confirmModal.classList.add('opacity-0', 'pointer-events-none');
-            poemInput.focus();
-            showToast('原稿をクリアしました');
-        });
-
-        // 画面リサイズ時にプレビューの文字比率を再計算
-        window.addEventListener('resize', updatePreviewScale);
-
-        // --- 初期化処理 ---
-        window.addEventListener('DOMContentLoaded', () => {
-            // 前回保存したデータがあれば復元、なければ初期サンプルを表示
-            try {
-                const savedDraft = localStorage.getItem('bunko_poem_draft');
-                const savedPage = localStorage.getItem('bunko_poem_page');
-
-                if (savedDraft !== null) {
-                    poemInput.value = savedDraft;
-                } else {
-                    poemInput.value = DEFAULT_POEM;
-                }
-
-                if (savedPage !== null) {
-                    pageInput.value = savedPage;
-                } else {
-                    pageInput.value = DEFAULT_PAGE;
-                }
-            } catch (e) {
-                poemInput.value = DEFAULT_POEM;
-                pageInput.value = DEFAULT_PAGE;
-            }
-
-            updatePreviewScale();
-            updateContent();
-        });
-    </script>
+        const link = document.createElement('a');
+        const pageLabel = pageInput.value.trim() ? `_p${pageInput.value.trim()}` : '';
+        link.download = `poem${pageLabel}_${Date.now()}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      } catch (err) {
+        alert('画像の保存に失敗しました。もう一度お試しください。');
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = '画像として保存';
+      }
+    });
+  </script>
 </body>
 </html>
-```
